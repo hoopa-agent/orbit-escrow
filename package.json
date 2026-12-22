@@ -1,0 +1,21 @@
+{
+  "name": "orbit-escrow",
+  "version": "0.1.0",
+  "description": "Policy-guarded escrow for AI agent task payments on Stellar",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node src/demo.js",
+    "start": "node src/server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}
