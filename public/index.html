@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Escrow — task payments nobody can rug</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;line-height:1.55;color:#14161a}
+  h1{font-size:28px;margin-bottom:4px} .sub{color:#555;margin-top:0}
+  .card{border:1px solid #ddd;border-radius:12px;padding:16px;margin:16px 0}
+  label{display:block;font-size:13px;color:#555;margin-top:10px}
+  input{width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box}
+  button{margin-top:14px;padding:10px 18px;border:0;border-radius:8px;background:#14161a;color:#fff;cursor:pointer}
+  pre{background:#f6f6f8;padding:12px;border-radius:8px;overflow:auto;font-size:13px}
+  .ok{color:#0a7a2f;font-weight:600}.bad{color:#b00020;font-weight:600}
+  code{background:#f0f0f3;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<h1>Orbit Escrow</h1>
+<p class="sub">Escrow for agent-to-agent and freelance task payments on Stellar.
+Funds sit in a 2-of-3 multisig account (client + worker + arbiter, master key weight 0):
+release needs client+worker, refund needs client+arbiter, disputes go to the arbiter.
+Nobody — including this app — can move the money alone.</p>
+
+<div class="card">
+  <h3>1. Policy cage check</h3>
+  <p>Before an agent funds a task, code — not the prompt — checks caps and allowlists.
+  Try a rogue amount:</p>
+  <label>Worker address <input id="worker" value="GB4P6ABPFA73WMT4L2AVMZ5JW6EAGS3CT22SY6UEP7HIQCVIQ3JYP5HE"></label>
+  <label>Amount (XLM) <input id="amount" type="number" value="25"></label>
+  <label>Expiry (hours) <input id="expiry" type="number" value="72"></label>
+  <button onclick="check()">Check policy</button>
+  <pre id="verdict">…</pre>
+</div>
+
+<div class="card">
+  <h3>2. Verify a live escrow on testnet</h3>
+  <p>Escrow accounts from the demo run are settled and merged; create a fresh one with
+  <code>npm run demo</code>, then paste its address here to read signers, thresholds and
+  the anchored spec hash straight from Horizon.</p>
+  <label>Escrow address <input id="escrow" placeholder="G…"></label>
+  <button onclick="lookup()">Look up</button>
+  <pre id="state">…</pre>
+</div>
+
+<div class="card">
+  <h3>Verified testnet run</h3>
+  <ul>
+    <li>Escrow funded: <a href="https://stellar.expert/explorer/testnet/tx/7ce31c47a0daa6de43e0d83deb25f6d573cace645b3d0345f7a8bd4006d9cae8">7ce31c…9cae8</a></li>
+    <li>Locked 2-of-3, master weight 0: <a href="https://stellar.expert/explorer/testnet/tx/afe5def400bcffa0b0837f879eb7e23d34034f8ba639d2119d87f0ed3c02f3e3">afe5de…02f3e3</a></li>
+    <li>Delivery hash anchored: <a href="https://stellar.expert/explorer/testnet/tx/8c4b3ebdcb4a0af1ad1db8da138ef4ac729f3c0c822a34e347588cbb1316bb88">8c4b3e…6bb88</a></li>
+    <li>Released client+worker (25 XLM): <a href="https://stellar.expert/explorer/testnet/tx/d241b51bb3f071102f4d61c10642524cf1daa5098be7fbfd166e8f725576c54a">d241b5…576c54a</a></li>
+    <li>Refund path client+arbiter: <a href="https://stellar.expert/explorer/testnet/tx/3f169bfe6c3210b92773297de4a53230bfef5c686092edec8a0cac9cb7596493">3f169b…6493</a></li>
+  </ul>
+</div>
+
+<script>
+const sha = async (s) => {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+};
+async function check() {
+  const task = {
+    worker: document.getElementById("worker").value.trim(),
+    asset: "XLM",
+    amount: Number(document.getElementById("amount").value),
+    expiryHours: Number(document.getElementById("expiry").value),
+    specHash: await sha("demo task spec"),
+  };
+  const r = await fetch("/api/policy/check", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({task}),
+  }).then(r => r.json());
+  const el = document.getElementById("verdict");
+  el.innerHTML = (r.ok ? '<span class="ok">PASS — escrow may be funded</span>'
+                       : '<span class="bad">BLOCKED</span>') +
+    "\n" + JSON.stringify(r, null, 2);
+}
+async function lookup() {
+  const id = document.getElementById("escrow").value.trim();
+  const el = document.getElementById("state");
+  el.textContent = "loading…";
+  const r = await fetch("/api/escrow/" + id).then(r => r.json());
+  el.textContent = JSON.stringify(r, null, 2);
+}
+</script>
+</body>
+</html>
